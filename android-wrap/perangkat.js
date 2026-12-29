@@ -31,18 +31,20 @@
   const picu = HTMLAnchorElement.prototype.dispatchEvent;
   HTMLAnchorElement.prototype.dispatchEvent = function (e) { if (e.type === 'click' && cocok(this)) { kirim(this); return true; } return picu.call(this, e); };
 
-  window.addEventListener('load', async () => {
+  window.cekUpdate = async (manual) => {
+    if (!manual && localStorage.getItem('ios_notif') === '0') return;
     try {
       const { build, repo } = window.APP;
       const r = await (await fetch(`https://api.github.com/repos/${repo}/releases/latest`)).json();
       const baru = +String(r.tag_name).replace('build-', '');
       const apk = r.assets?.find((x) => x.name.endsWith('.apk'));
-      if (!(baru > build) || !apk) return;
+      if (!(baru > build) || !apk) { if (manual) alert(r.tag_name ? 'Sudah versi terbaru.' : 'Info rilis tidak ditemukan.'); return; }
       banner('Versi baru tersedia', 'Build ' + baru, 'Pasang', async (t) => {
         t.disabled = true; t.textContent = 'Mengunduh…';
         try { await P.pasang({ url: apk.browser_download_url }); } catch (e) { alert('Gagal update: ' + e.message); }
         t.disabled = false; t.textContent = 'Pasang';
       });
-    } catch (e) { console.warn('Cek update gagal', e); }
-  });
+    } catch (e) { console.warn('Cek update gagal', e); if (manual) alert('Cek update gagal: ' + e.message); }
+  };
+  window.addEventListener('load', () => window.cekUpdate());
 })();

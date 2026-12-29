@@ -1,7 +1,9 @@
 package id.jardmammoth.blockbench;
 
 import android.Manifest;
+import android.content.ComponentName;
 import android.content.ContentValues;
+import android.content.pm.PackageManager;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
@@ -71,6 +73,32 @@ public class Perangkat extends Plugin {
                 call.resolve();
             } catch (Exception e) { call.reject(e.getMessage()); }
         }).start();
+    }
+
+    private static final String[] IKON = { "IkonDefault", "IkonDark" };
+
+    private ComponentName alias(String n) {
+        return new ComponentName(getContext(), getContext().getPackageName() + "." + n);
+    }
+
+    @PluginMethod
+    public void ikon(PluginCall call) {
+        boolean gelap = getContext().getPackageManager().getComponentEnabledSetting(alias("IkonDark")) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
+        call.resolve(new JSObject().put("nama", gelap ? "IkonDark" : "IkonDefault"));
+    }
+
+    @PluginMethod
+    public void gantiIkon(PluginCall call) {
+        String nama = call.getString("nama");
+        if (!java.util.Arrays.asList(IKON).contains(nama)) { call.reject("Ikon tidak dikenal"); return; }
+        try {
+            PackageManager pm = getContext().getPackageManager();
+            // nyalakan yang baru dulu supaya selalu ada satu ikon di layar utama
+            pm.setComponentEnabledSetting(alias(nama), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
+            for (String n : IKON) if (!n.equals(nama))
+                pm.setComponentEnabledSetting(alias(n), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+            call.resolve();
+        } catch (Exception e) { call.reject(e.getMessage()); }
     }
 
     private Uri milik(File f) {
