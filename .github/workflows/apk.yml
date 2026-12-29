@@ -1,36 +1,40 @@
 name: Buat APK
 on: [workflow_dispatch]
+permissions:
+  contents: write
+env:
+  KUNCI: ${{ secrets.KUNCI_APK }}
 jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
+      - name: Wajib ada kunci (tanpa ini update tidak bisa jalan)
+        run: test -n "$KUNCI" || { echo "::error::Isi secret KUNCI_APK dulu"; exit 1; }
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
+      - run: echo "BUILD=$((GITHUB_RUN_NUMBER+100))" >> $GITHUB_ENV
       - run: npm ci --ignore-scripts
       - run: npm run build-web
-      - run: npm install --ignore-scripts @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 @capacitor/filesystem@8 @capacitor/share@8
+      - run: npm install --ignore-scripts @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8
       - run: bash android-wrap/siapkan.sh
       - run: npx cap add android && npx cap sync android
-      - name: Ikon, warna sistem, izin simpan
+      - name: Ikon, warna, izin, plugin, kunci, versi
         run: |
           R=android/app/src/main/res
           cp -r android-wrap/res/. $R/
+          cp android-wrap/java/*.java android/app/src/main/java/id/jardmammoth/blockbench/
           sed -i 's#<item name="android:background">@null</item>#<item name="android:background">@null</item><item name="android:windowBackground">@android:color/black</item><item name="android:statusBarColor">@android:color/black</item><item name="android:navigationBarColor">@android:color/black</item><item name="android:windowLightStatusBar">false</item>#' $R/values/styles.xml
           M=android/app/src/main/AndroidManifest.xml
-          sed -i 's#</manifest>#<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/></manifest>#' $M
-          sed -i 's#<application#<application android:requestLegacyExternalStorage="true"#' $M
-      - name: Pastikan plugin simpan ikut
-        run: grep -q capacitor-filesystem android/capacitor.settings.gradle && grep -q capacitor-share android/capacitor.settings.gradle
-      - name: Kunci tetap (opsional)
-        env: { KUNCI: "${{ secrets.KUNCI_APK }}" }
-        run: |
-          test -n "$KUNCI" || { echo "::warning::KUNCI_APK kosong, APK berikutnya tidak bisa menimpa yang ini"; exit 0; }
+          sed -i 's#</manifest>#<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/><uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/></manifest>#' $M
           echo "$KUNCI" | base64 -d > android/app/kunci.keystore
           echo 'android { signingConfigs { debug { storeFile file("kunci.keystore"); storePassword "android"; keyAlias "androiddebugkey"; keyPassword "android" } } }' >> android/app/build.gradle
-          sed -i "s/versionCode 1$/versionCode $((GITHUB_RUN_NUMBER+100))/" android/app/build.gradle
+          sed -i "s/versionCode 1$/versionCode $BUILD/; s/versionName \"1.0\"/versionName \"1.$BUILD\"/" android/app/build.gradle
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
-      - uses: actions/upload-artifact@v4
-        with: { name: blockbench-ios-apk, path: android/app/build/outputs/apk/debug/app-debug.apk }
+      - name: Terbitkan rilis
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk blockbench-ios.apk
+          gh release create "build-$BUILD" blockbench-ios.apk --title "Build $BUILD" --notes "Blockbench iOS build $BUILD" --latest
