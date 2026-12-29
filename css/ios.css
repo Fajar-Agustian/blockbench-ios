@@ -111,3 +111,6 @@ body.is_mobile :is(.tool,button,.panel_selector):active{opacity:.5;transform:sca
 @media (prefers-reduced-motion:reduce){body.is_mobile *{animation:none!important;transition:none!important}}
 body.is_mobile ul.contextMenu>li{color:#fff}
 body.is_mobile ul.contextMenu>li.parent::after{order:4;position:static;margin:0 2px 0 6px;color:#8e8e93}
+/* toolbar: bawah kanan, bisa digeser */
+body.is_mobile .toolbar_wrapper.narrow.tools{top:auto;bottom:6px;max-height:calc(100% - 12px);padding:26px 0 6px;touch-action:none;transform:translate(var(--tbx,0px),var(--tby,0px))}
+body.is_mobile .toolbar_wrapper.tools::before{content:'';position:absolute;top:10px;left:calc(50% - 12px);width:24px;height:5px;border-radius:3px;background:#8e8e93;pointer-events:none}

@@ -11,9 +11,19 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - run: npm ci --ignore-scripts
       - run: npm run build-web
-      - run: npm install --no-save --ignore-scripts @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 @capacitor/filesystem@8 @capacitor/share@8
+      - run: npm install --ignore-scripts @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 @capacitor/filesystem@8 @capacitor/share@8
       - run: bash android-wrap/siapkan.sh
       - run: npx cap add android && npx cap sync android
+      - name: Ikon, warna sistem, izin simpan
+        run: |
+          R=android/app/src/main/res
+          cp -r android-wrap/res/. $R/
+          sed -i 's#<item name="android:background">@null</item>#<item name="android:background">@null</item><item name="android:windowBackground">@android:color/black</item><item name="android:statusBarColor">@android:color/black</item><item name="android:navigationBarColor">@android:color/black</item><item name="android:windowLightStatusBar">false</item>#' $R/values/styles.xml
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's#</manifest>#<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/></manifest>#' $M
+          sed -i 's#<application#<application android:requestLegacyExternalStorage="true"#' $M
+      - name: Pastikan plugin simpan ikut
+        run: grep -q capacitor-filesystem android/capacitor.settings.gradle && grep -q capacitor-share android/capacitor.settings.gradle
       - name: Kunci tetap (opsional)
         env: { KUNCI: "${{ secrets.KUNCI_APK }}" }
         run: |

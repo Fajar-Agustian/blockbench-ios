@@ -6,9 +6,17 @@
     try {
       const blob = await (await fetch(a.href)).blob();
       const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
-      const { uri } = await P.Filesystem.writeFile({ path: a.download || 'model', data, directory: 'CACHE' });
-      await P.Share.share({ title: a.download, files: [uri] });
-    } catch (e) { if (!/cancel/i.test(e.message)) console.error('Gagal menyimpan', e); }
+      const nama = (a.download || 'model').replace(/[\\/:*?"<>|]/g, '_');
+      let tersimpan = false;
+      try {
+        await P.Filesystem.requestPermissions();
+        await P.Filesystem.writeFile({ path: 'Blockbench/' + nama, data, directory: 'DOCUMENTS', recursive: true });
+        tersimpan = true;
+        window.Blockbench?.showQuickMessage('Tersimpan di Documents/Blockbench/' + nama, 3000);
+      } catch (e) { console.warn(e); }
+      const { uri } = await P.Filesystem.writeFile({ path: nama, data, directory: 'CACHE' });
+      if (!tersimpan || confirm('Tersimpan di Documents/Blockbench. Bagikan juga?')) await P.Share.share({ title: nama, files: [uri] });
+    } catch (e) { if (!/cancel/i.test(e.message)) alert('Gagal menyimpan: ' + e.message); }
   };
   const cocok = (a) => a.hasAttribute('download') && /^(blob|data):/.test(a.href);
   const klik = HTMLAnchorElement.prototype.click;
