@@ -1,0 +1,26 @@
+name: Buat APK
+on: [workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci --ignore-scripts
+      - run: npm run build-web
+      - run: npm install --no-save --ignore-scripts @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 @capacitor/filesystem@8 @capacitor/share@8
+      - run: bash android-wrap/siapkan.sh
+      - run: npx cap add android && npx cap sync android
+      - name: Kunci tetap (opsional)
+        env: { KUNCI: "${{ secrets.KUNCI_APK }}" }
+        run: |
+          test -n "$KUNCI" || { echo "::warning::KUNCI_APK kosong, APK berikutnya tidak bisa menimpa yang ini"; exit 0; }
+          echo "$KUNCI" | base64 -d > android/app/kunci.keystore
+          echo 'android { signingConfigs { debug { storeFile file("kunci.keystore"); storePassword "android"; keyAlias "androiddebugkey"; keyPassword "android" } } }' >> android/app/build.gradle
+          sed -i "s/versionCode 1$/versionCode $((GITHUB_RUN_NUMBER+100))/" android/app/build.gradle
+      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: { name: blockbench-ios-apk, path: android/app/build/outputs/apk/debug/app-debug.apk }
